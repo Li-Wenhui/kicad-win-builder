@@ -5,7 +5,7 @@
     "train": "stable",
     "build_mode": "Release",
     "nsis": {
-        "file": "install.nsi"
+        "file": "install-8-9-10.nsi"
     },
     "sources": {
         "kicad": {
