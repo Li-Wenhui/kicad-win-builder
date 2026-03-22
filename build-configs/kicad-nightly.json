@@ -24,6 +24,7 @@
             "ref": "branch/master"
         }
     },
+    "custom_python": false,
     "vcpkg": {
         "manifest_mode": true
     }

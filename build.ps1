@@ -277,6 +277,9 @@ if ( Test-Path $settingsPath ) {
 ###
 
 $buildConfigured = $false
+$buildConfigDefault = @{
+    custom_python = $true
+}
 $buildConfig = @{}
 $buildConfigsPath = Join-Path -Path $PSScriptRoot -ChildPath "\build-configs"
 
@@ -288,7 +291,11 @@ if( $BuildConfigName ) {
         Exit [ExitCodes]::ReleaseDoesNotExit
     }
 
-    $buildConfig = Get-Content -Path $buildConfigPath | ConvertFrom-Json
+    $buildConfigLoaded = @{}
+    (Get-Content -Path $buildConfigPath | ConvertFrom-Json).psobject.properties | Foreach {
+        $buildConfigLoaded[$_.Name] = $_.Value
+    }
+    $buildConfig = Merge-HashTable -Default $buildConfigDefault -Uppend $buildConfigLoaded
     $BuildConfigName = $true
 
     Write-Host "Loaded release config $($buildConfig.name)" -ForegroundColor Yellow
@@ -1148,58 +1155,60 @@ function Start-Prepare-Package {
         }
     }
 
-    ## now python3
-    $python3Source = "$vcpkgInstalledRootPrimary\tools\python3\*"
-    Write-Host "Copying python3 $python3Source to $destBin"
-    Copy-Item $python3Source -Destination $destBin -Recurse -Force
+    if( $buildConfig.custom_python ) {
+        ## now python3
+        $python3Source = "$vcpkgInstalledRootPrimary\tools\python3\*"
+        Write-Host "Copying python3 $python3Source to $destBin"
+        Copy-Item $python3Source -Destination $destBin -Recurse -Force
 
-    ### but delete the scripts folder as this stuff is mostly host based paths
-    ### We will create these later
-    Remove-Item (Join-Path -Path $destBin -ChildPath "\Scripts\") -Recurse -ErrorAction SilentlyContinue
+        ### but delete the scripts folder as this stuff is mostly host based paths
+        ### We will create these later
+        Remove-Item (Join-Path -Path $destBin -ChildPath "\Scripts\") -Recurse -ErrorAction SilentlyContinue
 
-    $siteCustomizeSource = Join-Path -Path $PSScriptRoot -ChildPath "\support\sitecustomize.py"
-    $siteCustomizeDest = Join-Path -Path $destBin -ChildPath "Lib/site-packages"
-    Copy-Item $siteCustomizeSource -Destination $siteCustomizeDest -Force
+        $siteCustomizeSource = Join-Path -Path $PSScriptRoot -ChildPath "\support\sitecustomize.py"
+        $siteCustomizeDest = Join-Path -Path $destBin -ChildPath "Lib/site-packages"
+        Copy-Item $siteCustomizeSource -Destination $siteCustomizeDest -Force
 
-    $kicadCmdSource = Join-Path -Path $PSScriptRoot -ChildPath "\support\kicad-cmd.bat"
-    Copy-Item $kicadCmdSource -Destination $destBin -Force
+        $kicadCmdSource = Join-Path -Path $PSScriptRoot -ChildPath "\support\kicad-cmd.bat"
+        Copy-Item $kicadCmdSource -Destination $destBin -Force
 
-    ### lets setup pip
-    $hostArch = Get-HostArch
-    if( $arch -eq $hostArch ) {
-        # we can't run this if the python.exe compiled isn't the same arch
-        Write-Host "Ensuring pip is bundled and installed"
-        $pythonBin = Join-Path -Path $destBin -ChildPath "python.exe"
-        & $pythonBin -m ensurepip --upgrade
-        if ($LastExitCode -ne 0) {
-            Write-Error "Error ensuring pip"
-            Exit [ExitCodes]::EnsurePip
+        ### lets setup pip
+        $hostArch = Get-HostArch
+        if( $arch -eq $hostArch ) {
+            # we can't run this if the python.exe compiled isn't the same arch
+            Write-Host "Ensuring pip is bundled and installed"
+            $pythonBin = Join-Path -Path $destBin -ChildPath "python.exe"
+            & $pythonBin -m ensurepip --upgrade
+            if ($LastExitCode -ne 0) {
+                Write-Error "Error ensuring pip"
+                Exit [ExitCodes]::EnsurePip
+            }
         }
+
+        if( $arch -ne [Arch]::arm64) {
+            # no wxpython on arm64 due to reqs not existing for the arch
+            $wxRequirements = Join-Path -Path $PSScriptRoot -ChildPath "\support\wxrequirements.txt"
+
+            Write-Host "Making sure the wxPython requirements are included"
+            & $pythonBin -m pip install -r $wxRequirements
+            if ($LastExitCode -ne 0) {
+                Write-Error "Error installing wxpython requirements"
+                Exit [ExitCodes]::WxPythonRequirements
+            }
+
+            $extraRequirements = Join-Path -Path $PSScriptRoot -ChildPath "\support\extrarequirements.txt"
+
+            Write-Host "Making sure the wxPython requirements are included"
+            & $pythonBin -m pip install -r $extraRequirements
+            if ($LastExitCode -ne 0) {
+                Write-Error "Error installing extra requirements"
+                Exit [ExitCodes]::ExtraRequirements
+            }
+        }
+
+        ### patch python manifest
+        Patch-Python-Manifest -PythonRoot $destBin
     }
-
-    if( $arch -ne [Arch]::arm64) {
-        # no wxpython on arm64 due to reqs not existing for the arch
-        $wxRequirements = Join-Path -Path $PSScriptRoot -ChildPath "\support\wxrequirements.txt"
-
-        Write-Host "Making sure the wxPython requirements are included"
-        & $pythonBin -m pip install -r $wxRequirements
-        if ($LastExitCode -ne 0) {
-            Write-Error "Error installing wxpython requirements"
-            Exit [ExitCodes]::WxPythonRequirements
-        }
-
-        $extraRequirements = Join-Path -Path $PSScriptRoot -ChildPath "\support\extrarequirements.txt"
-
-        Write-Host "Making sure the wxPython requirements are included"
-        & $pythonBin -m pip install -r $extraRequirements
-        if ($LastExitCode -ne 0) {
-            Write-Error "Error installing extra requirements"
-            Exit [ExitCodes]::ExtraRequirements
-        }
-    }
-
-    ### patch python manifest
-    Patch-Python-Manifest -PythonRoot $destBin
 
     ## now libxslt
     $xsltprocSource = "$vcpkgInstalledRootPrimary\tools\libxslt\xsltproc.exe"
