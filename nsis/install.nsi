@@ -82,6 +82,20 @@
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME} ${KICAD_VERSION}"
 !define UNINST_ROOT "SHCTX"
 
+;Define Python download url
+!ifndef PYTHON_VERSION
+  !define PYTHON_VERSION "3.13.2"
+!endif
+
+!if ${ARCH} == 'x86_64'
+  !define PYTHON_INSTALLER "python-${PYTHON_VERSION}-amd64.exe"
+!else if ${ARCH} == 'arm64'
+  !define PYTHON_INSTALLER "python-${PYTHON_VERSION}-arm64.exe"
+!else
+  !define PYTHON_INSTALLER "python-${PYTHON_VERSION}.exe"
+!endif
+!define PYTHON_URL "https://www.python.org/ftp/python/${PYTHON_VERSION}/${PYTHON_INSTALLER}"
+
 ;Define libraries download urls
 !ifdef LIBRARIES_TAG
 Var DELETE_DOWNLOADED_FILES
@@ -148,6 +162,8 @@ BrandingText "KiCad installer for Windows"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW onDirectoryPageShow
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE onDirectoryPageLeave
 !insertmacro MUI_PAGE_DIRECTORY
+
+Page custom PythonInstallPage PythonInstallPageLeave
 
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN
@@ -291,6 +307,41 @@ FunctionEnd
 	DetailPrint "${Msg}"
 	SetDetailsPrint none
 !macroend
+
+; Variables for Python install page
+Var Checkbox_InstallPython
+Var InstallPython
+Var PythonLogoIcon
+
+Function PythonInstallPage
+  !insertmacro MUI_HEADER_TEXT $(PYTHON_PAGE_TITLE) $(PYTHON_PAGE_SUBTITLE)
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+
+  ${NSD_CreateIcon} 0 0u 32u 32u ""
+  Pop $0
+  ${NSD_SetIcon} $0 "$PLUGINSDIR\python-logo.ico" $PythonLogoIcon
+
+  ${NSD_CreateLabel} 38u 0u 264u 40u $(PYTHON_PAGE_DESCRIPTION)
+  Pop $0
+
+  ${NSD_CreateCheckbox} 0 48u 100% 20u $(PYTHON_PAGE_CHECKBOX)
+  Pop $Checkbox_InstallPython
+  ${NSD_SetState} $Checkbox_InstallPython ${BST_UNCHECKED}
+
+  nsDialogs::Show
+FunctionEnd
+
+Function PythonInstallPageOnDestroy
+  ${NSD_FreeIcon} $PythonLogoIcon
+FunctionEnd
+
+Function PythonInstallPageLeave
+  ${NSD_GetState} $Checkbox_InstallPython $InstallPython
+FunctionEnd
 
 Function onDirectoryPageShow
 	${if} $CmdLineDir != ""
@@ -582,6 +633,26 @@ Section -CreateAddRemoveEntry
   !insertmacro MULTIUSER_RegistryAddInstallInfo ; add registry keys
 SectionEnd
 
+Section -InstallPython
+  ${If} $InstallPython == ${BST_CHECKED}
+    SetOutPath "$TEMP"
+    !insertmacro ExclusiveDetailPrint $(INSTALLING_PYTHON)
+
+    inetc::get /caption $(PYTHON_DOWNLOAD_CAPTION) /popup "" "${PYTHON_URL}" "$TEMP\${PYTHON_INSTALLER}" /end
+    Pop $R0
+    ${If} $R0 == "OK"
+      ${If} ${Silent}
+        ExecWait '"$TEMP\${PYTHON_INSTALLER}" /quiet InstallAllUsers=0 PrependPath=1'
+      ${Else}
+        ExecWait '"$TEMP\${PYTHON_INSTALLER}" InstallAllUsers=0 PrependPath=1'
+      ${EndIf}
+      Delete "$TEMP\${PYTHON_INSTALLER}"
+    ${Else}
+      MessageBox MB_ICONEXCLAMATION|MB_OK|MB_TOPMOST $(PYTHON_DOWNLOAD_FAILED)
+    ${EndIf}
+  ${EndIf}
+SectionEnd
+
 Section -PostInstall
   ${If} ${SectionIsSelected} ${SEC03_SCHLIB}
   WriteRegDWORD ${UNINST_ROOT} "${PRODUCT_UNINST_KEY}" "SectionSymbols" "1"
@@ -744,9 +815,15 @@ Function .onInit
 
   ReserveFile "install.ico"
   ReserveFile "uninstall.ico"
+  ReserveFile "python-logo.ico"
   ReserveFile "${NSISDIR}\Plugins\x86-unicode\LangDLL.dll"
   ReserveFile "${NSISDIR}\Plugins\x86-unicode\System.dll"
   ;!insertmacro MUI_LANGDLL_DISPLAY
+
+  ; Extract Python logo for custom page
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\python-logo.ico" "python-logo.ico"
+
   Goto done
 
   done:

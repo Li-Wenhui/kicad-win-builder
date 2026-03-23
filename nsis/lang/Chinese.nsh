@@ -122,6 +122,15 @@ LangString REMOVING_ENV_VARS ${LANG_SIMPCHINESE} "正在删除环境变量..."
 LangString REMOVING_FILE_ASSOC ${LANG_SIMPCHINESE} "正在删除文件关联..."
 
 
+;Python install page
+LangString PYTHON_PAGE_TITLE ${LANG_SIMPCHINESE} "Python 安装"
+LangString PYTHON_PAGE_SUBTITLE ${LANG_SIMPCHINESE} "可选安装 Python 以支持 KiCad 脚本功能"
+LangString PYTHON_PAGE_DESCRIPTION ${LANG_SIMPCHINESE} "KiCad 支持 Python 脚本用于插件和自动化。如果您尚未安装兼容版本的 Python，可以选择立即下载并安装。"
+LangString PYTHON_PAGE_CHECKBOX ${LANG_SIMPCHINESE} "下载并安装 Python ${PYTHON_VERSION}"
+LangString INSTALLING_PYTHON ${LANG_SIMPCHINESE} "正在下载并安装 Python..."
+LangString PYTHON_DOWNLOAD_CAPTION ${LANG_SIMPCHINESE} "正在下载 Python ${PYTHON_VERSION}"
+LangString PYTHON_DOWNLOAD_FAILED ${LANG_SIMPCHINESE} "下载 Python 安装程序失败。您可以从 python.org 手动安装 Python。"
+
 LangString UNINSTALL_OPTIONS_TITLE ${LANG_SIMPCHINESE} "卸载选项"
 LangString UNINSTALL_OPTIONS_SUBTITLE ${LANG_SIMPCHINESE} "卸载的其他选项"
 LangString UNINSTALL_OPTIONS_REMOVE_ALL_SETTINGS ${LANG_SIMPCHINESE} "您想删除所有已存储的 KiCad 设置吗？(仅限当前用户文件）"

@@ -121,6 +121,15 @@ LangString REMOVING_DOCS ${LANG_SPANISH} "Removing documentation..."
 LangString REMOVING_ENV_VARS ${LANG_SPANISH} "Removing environment variables..."
 LangString REMOVING_FILE_ASSOC ${LANG_SPANISH} "Removing file associations..."
 
+;Python install page
+LangString PYTHON_PAGE_TITLE ${LANG_SPANISH} "Instalación de Python"
+LangString PYTHON_PAGE_SUBTITLE ${LANG_SPANISH} "Instalar opcionalmente Python para soporte de scripts de KiCad"
+LangString PYTHON_PAGE_DESCRIPTION ${LANG_SPANISH} "KiCad admite secuencias de comandos Python para complementos y automatización. Si aún no tiene una versión compatible de Python instalada, puede elegir descargarla e instalarla ahora."
+LangString PYTHON_PAGE_CHECKBOX ${LANG_SPANISH} "Descargar e instalar Python ${PYTHON_VERSION}"
+LangString INSTALLING_PYTHON ${LANG_SPANISH} "Descargando e instalando Python..."
+LangString PYTHON_DOWNLOAD_CAPTION ${LANG_SPANISH} "Descargando Python ${PYTHON_VERSION}"
+LangString PYTHON_DOWNLOAD_FAILED ${LANG_SPANISH} "Error al descargar el instalador de Python. Puede instalar Python manualmente desde python.org."
+
 LangString UNINSTALL_OPTIONS_TITLE ${LANG_SPANISH} "Uninstall Options"
 LangString UNINSTALL_OPTIONS_SUBTITLE ${LANG_SPANISH} "Additional options for a uninstall"
 LangString UNINSTALL_OPTIONS_REMOVE_ALL_SETTINGS ${LANG_SPANISH} "Would you like to remove all stored KiCad settings? (current user files only)"

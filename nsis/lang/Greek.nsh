@@ -121,6 +121,15 @@ LangString REMOVING_DOCS ${LANG_GREEK} "Removing documentation..."
 LangString REMOVING_ENV_VARS ${LANG_GREEK} "Removing environment variables..."
 LangString REMOVING_FILE_ASSOC ${LANG_GREEK} "Removing file associations..."
 
+;Python install page
+LangString PYTHON_PAGE_TITLE ${LANG_GREEK} "Εγκατάσταση Python"
+LangString PYTHON_PAGE_SUBTITLE ${LANG_GREEK} "Προαιρετική εγκατάσταση Python για υποστήριξη σεναρίων KiCad"
+LangString PYTHON_PAGE_DESCRIPTION ${LANG_GREEK} "Το KiCad υποστηρίζει Python scripting για plugins και αυτοματισμό. Εάν δεν έχετε ήδη εγκατεστημένη συμβατή έκδοση Python, μπορείτε να την κατεβάσετε και να την εγκαταστήσετε τώρα."
+LangString PYTHON_PAGE_CHECKBOX ${LANG_GREEK} "Λήψη και εγκατάσταση Python ${PYTHON_VERSION}"
+LangString INSTALLING_PYTHON ${LANG_GREEK} "Λήψη και εγκατάσταση Python..."
+LangString PYTHON_DOWNLOAD_CAPTION ${LANG_GREEK} "Λήψη Python ${PYTHON_VERSION}"
+LangString PYTHON_DOWNLOAD_FAILED ${LANG_GREEK} "Αποτυχία λήψης του προγράμματος εγκατάστασης Python. Μπορείτε να εγκαταστήσετε την Python χειροκίνητα από το python.org."
+
 LangString UNINSTALL_OPTIONS_TITLE ${LANG_GREEK} "Uninstall Options"
 LangString UNINSTALL_OPTIONS_SUBTITLE ${LANG_GREEK} "Additional options for a uninstall"
 LangString UNINSTALL_OPTIONS_REMOVE_ALL_SETTINGS ${LANG_GREEK} "Would you like to remove all stored KiCad settings? (current user files only)"
