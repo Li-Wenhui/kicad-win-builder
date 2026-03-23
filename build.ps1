@@ -422,7 +422,8 @@ function Build-Library-Source {
             -S .  `
             -DCMAKE_INSTALL_PREFIX="$installPath" `
             -DCMAKE_RULE_MESSAGES:BOOL="OFF" `
-            -DCMAKE_VERBOSE_MAKEFILE:BOOL="OFF"
+            -DCMAKE_VERBOSE_MAKEFILE:BOOL="OFF" `
+            -DKICAD_PACK_SYM_LIBRARIES="ON"
     }
 
     if ($LastExitCode -ne 0) {
