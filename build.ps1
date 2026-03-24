@@ -1227,15 +1227,9 @@ function Start-Prepare-Package {
         # we need this for packing scripts to work
         $env:PYTHONUTF8=1
 
-        # When cross-compiling, the target Python in destBin cannot run on the host.
-        # Use the host-arch Python embedded package downloaded during init instead.
-        $hostArch = Get-HostArch
-        $hostPython3Path = $null
-        if( $hostArch -ne $arch ) {
-            $hostPython3Path = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath $pythonEmbedAmd64FolderName
-            Write-Host "Cross-compiling for ${arch}: using $hostArch embedded Python from $hostPython3Path for kicad-symbols cmake configure and install" -ForegroundColor Yellow
-            $env:Path = $hostPython3Path + ";" + $env:Path
-        }
+        # Provide python for the symbol packing process
+        $hostPython3Path = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath $pythonEmbedAmd64FolderName
+        $env:Path = $hostPython3Path + ";" + $env:Path
 
         # we "build" libraries here as we need a functioning kicad-cli
         Build-Library-Source -arch $arch -buildType $buildType -libraryFolderName kicad-symbols
