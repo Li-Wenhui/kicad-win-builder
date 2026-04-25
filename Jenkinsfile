@@ -1,7 +1,10 @@
-build_type = 'Release'
-archs_to_build = []
-archs_to_pack = []
-train = null
+import groovy.transform.Field
+
+@Field def build_type = 'Release'
+@Field def archs_to_build = []
+@Field def archs_to_pack = []
+@Field def archs = []
+@Field def train = null
 
 def do_init(list) {
     withCredentials([string(credentialsId: 'kicad-sentry-dsn', variable: 'KICAD_SENTRY_DSN')]) {
