@@ -1,6 +1,7 @@
 build_type = 'Release'
 archs_to_build = []
 archs_to_pack = []
+train = null
 
 def do_init(list) {
     withCredentials([string(credentialsId: 'kicad-sentry-dsn', variable: 'KICAD_SENTRY_DSN')]) {
@@ -31,12 +32,8 @@ def do_build(arches) {
     arches.each { arch ->
       echo "Doing build for ${arch} ${build_type}"
       try {
-        if(params.TRAIN != 'nightly') {
-          pwsh ".\\build.ps1 -Build -Arch ${arch} -BuildConfigName ${params.BUILD_CONFIG}"
-        }
-        else {
-          pwsh ".\\build.ps1 -Build -Latest -Arch ${arch} -BuildType ${build_type}"
-        }
+        $latestFlag = (train == 'nightly') ? ' -Latest' : ''
+        pwsh ".\\build.ps1 -Build -Arch ${arch} -BuildConfigName ${params.BUILD_CONFIG}" + $latestFlag
         archs_to_pack.add( arch )
       } catch (err) {
         currentBuild.result='UNSTABLE'
@@ -91,7 +88,6 @@ pipeline {
     parameters {
         booleanParam(name: 'LITE_PKG_ONLY', defaultValue: false, description: 'Skip building the full installer')
         booleanParam(name: 'CLEAN_WS', defaultValue: false, description: 'Clean workspace')
-        choice(name: 'TRAIN', choices: ['nightly', 'release', 'testing'], description: '')
         text(name: 'BUILD_CONFIG', defaultValue: 'kicad-nightly', description: '')
         booleanParam(name: 'BUILD_ARM64', defaultValue: true, description: 'Build arm64')
         booleanParam(name: 'BUILD_X64', defaultValue: true, description: 'Build 64-bit')
@@ -114,6 +110,12 @@ pipeline {
               submoduleCfg: [],
               userRemoteConfigs: [[credentialsId: '',
               url: 'https://gitlab.com/kicad/packaging/kicad-win-builder.git']]])
+
+              script {
+                def cfg = readJSON file: "build-configs/${params.BUILD_CONFIG}.json"
+                train = cfg.train
+                echo "Train: ${train} (from ${params.BUILD_CONFIG}.json)"
+              }
           }
       }
 
@@ -150,7 +152,7 @@ pipeline {
       stage ('Package Lite') {
           when {
               expression {
-                  return params.TRAIN == 'nightly' || params.TRAIN == 'testing';
+                  return train == 'nightly' || train == 'testing';
               }
           }
           steps {
