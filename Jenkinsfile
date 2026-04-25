@@ -124,6 +124,9 @@ pipeline {
                 def cfg = readJSON file: "build-configs/${params.BUILD_CONFIG}.json"
                 train = cfg.train
                 echo "Train: ${train} (from ${params.BUILD_CONFIG}.json)"
+
+                zulipSend stream: 'jenkins',
+                          message: ":hourglass_flowing_sand: **${params.BUILD_CONFIG}** — Build [#${env.BUILD_NUMBER}](${env.BUILD_URL}) started"
               }
           }
       }
@@ -212,7 +215,13 @@ pipeline {
                   notifyEveryUnstableBuild: true,
                   recipients: "ci@kicad.org",
                   sendToIndividuals: false])
-            zulipNotification stream: 'jenkins', smartNotification: 'false'
+            script {
+              def status = currentBuild.result
+              def emoji = status == 'SUCCESS' ? ':check:' : (status == 'FAILURE' ? ':cross_mark:' : ':warning:')
+              def duration = currentBuild.durationString.replace(' and counting', '')
+              zulipSend stream: 'jenkins',
+                        message: "${emoji} **${params.BUILD_CONFIG}** — Build [#${env.BUILD_NUMBER}](${env.BUILD_URL}) ${status} (${duration})"
+            }
           }
         }
     }
