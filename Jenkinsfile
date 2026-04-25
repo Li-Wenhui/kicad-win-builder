@@ -1,3 +1,9 @@
+// Required Jenkins plugins:
+//   - Pipeline Utility Steps  (provides readJSON used to load the build config)
+//   - Zulip                    (provides zulipNotification used in the post block)
+//   - Mailer                   (provides the Mailer post-build step)
+//   - Azure Credentials        (provides azureServicePrincipal for code signing)
+
 import groovy.transform.Field
 
 @Field def build_type = 'Release'
