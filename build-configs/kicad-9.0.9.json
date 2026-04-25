@@ -1,0 +1,30 @@
+{
+    "name:": "KiCad 9.0.9",
+    "output_prefix": "kicad-",
+    "package_version": "9.0.9",
+    "train": "stable",
+    "build_mode": "Release",
+    "nsis": {
+        "file": "install-8-9-10.nsi"
+    },
+    "sources": {
+        "kicad": {
+            "ref": "tag/9.0.9"
+        },
+        "symbols": {
+            "ref": "tag/9.0.9"
+        },
+        "footprints": {
+            "ref": "tag/9.0.9"
+        },
+        "3dmodels": {
+            "ref": "tag/9.0.9"
+        },
+        "templates": {
+            "ref": "tag/9.0.9"
+        }
+    },
+    "vcpkg": {
+        "manifest_mode": true
+    }
+}
