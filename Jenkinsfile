@@ -196,13 +196,14 @@ pipeline {
             script {
                   // to get mailer to behave well
                   if (currentBuild.result == null) {
-                      currentBuild.result = 'SUCCESS'    
+                      currentBuild.result = 'SUCCESS'
                   }
             }
             step([$class: 'Mailer',
                   notifyEveryUnstableBuild: true,
                   recipients: "ci@kicad.org",
                   sendToIndividuals: false])
+            zulipNotification stream: 'jenkins', smartNotification: 'false'
           }
         }
     }
