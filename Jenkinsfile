@@ -126,7 +126,7 @@ pipeline {
                 echo "Train: ${train} (from ${params.BUILD_CONFIG}.json)"
 
                 zulipSend stream: 'jenkins',
-                          message: ":hourglass_flowing_sand: **${params.BUILD_CONFIG}** — Build [#${env.BUILD_NUMBER}](${env.BUILD_URL}) started"
+                          message: ":hourglass: **${params.BUILD_CONFIG}** — Build [#${env.BUILD_NUMBER}](${env.BUILD_URL}) started"
               }
           }
       }
