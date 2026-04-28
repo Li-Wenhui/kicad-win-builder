@@ -37,7 +37,17 @@ public class ImageHelper
 }
 "@
 
-$assemblies = ("System.Drawing", "System.Drawing.Primitives", "System.Runtime")
+if ($PSEdition -eq 'Core') {
+    # PowerShell 7+ runs on .NET Core. Bitmap/Graphics/ImageFormat live in
+    # System.Drawing.Common, which (on .NET 9+) pulls types from
+    # System.Private.Windows.Core. Resolve full paths so Add-Type doesn't
+    # bind against the partial reference assemblies.
+    $drawingCommon = [System.Reflection.Assembly]::Load("System.Drawing.Common").Location
+    $privateWinCore = [System.Reflection.Assembly]::Load("System.Private.Windows.Core").Location
+    $assemblies = @($drawingCommon, $privateWinCore, "System.Drawing.Primitives", "System.Runtime")
+} else {
+    $assemblies = @("System.Drawing", "System.Drawing.Primitives", "System.Runtime")
+}
 Add-Type -ReferencedAssemblies $assemblies -TypeDefinition $imageHelper -Language CSharp -IgnoreWarnings
 function New-TileIconSub {
     <#
