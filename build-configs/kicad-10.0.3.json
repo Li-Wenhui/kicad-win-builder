@@ -1,0 +1,30 @@
+{
+    "name:": "KiCad 10.0.3",
+    "output_prefix": "kicad-",
+    "package_version": "10.0.3",
+    "train": "stable",
+    "build_mode": "Release",
+    "nsis": { 
+        "file": "install-8-9-10.nsi"
+    },
+    "sources": {
+        "kicad": {
+            "ref": "tag/10.0.3"
+        },
+        "symbols": {
+            "ref": "tag/10.0.3"
+        },
+        "footprints": {
+            "ref": "tag/10.0.3"
+        },
+        "3dmodels": {
+            "ref": "tag/10.0.3"
+        },
+        "templates": {
+            "ref": "tag/10.0.3"
+        }
+    },
+    "vcpkg": {
+        "manifest_mode": true
+    }
+}
