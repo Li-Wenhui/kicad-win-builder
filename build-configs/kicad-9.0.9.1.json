@@ -9,7 +9,7 @@
     },
     "sources": {
         "kicad": {
-            "ref": "tag/9.0.9"
+            "ref": "tag/9.0.9.1"
         },
         "symbols": {
             "ref": "tag/9.0.9.1"
