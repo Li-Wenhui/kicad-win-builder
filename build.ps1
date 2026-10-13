@@ -1102,8 +1102,12 @@ function Start-Prepare-Package {
     if($buildConfig.vcpkg.manifest_mode) {
         $vcpkgInstalledBin = Join-Path -Path $vcpkgInstalledRoot -ChildPath "bin\"
 
+        # Host tools share this bin folder when host and target triplets match, and the Vulkan loader
+        # belongs to the GPU driver, so none of these ship
+        $vcpkgExcludedDlls = @( 'SPIRV-Tools-shared.dll', 'vulkan-1.dll' )
+
         Write-Host "Copying from $vcpkgInstalledBin to $destBin" -ForegroundColor Yellow
-        Copy-Item "$vcpkgInstalledBin*" -Destination $destBin -Filter *.dll -Recurse
+        Copy-Item "$vcpkgInstalledBin*" -Destination $destBin -Filter *.dll -Exclude $vcpkgExcludedDlls -Recurse
     } else {
         # All libraries to copy _should use a wildcard at the end
         # This is to copy both the .dll and .pdb
