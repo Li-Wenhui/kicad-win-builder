@@ -911,21 +911,14 @@ Section Uninstall
   Delete "$INSTDIR\*.txt"
   RMDir "$INSTDIR"
 
-  ;remove file association only if it was installed
-  ClearErrors
-  ReadRegDWORD $1 ${UNINST_ROOT} "${PRODUCT_UNINST_KEY}" "FileAssocInstalled"
-  ${IfNot} ${Errors}
-    ${If} $1 = 1
-      ;delete file associations
-      !insertmacro ExclusiveDetailPrint $(REMOVING_FILE_ASSOC)
-      ${DeleteFileAssociation} "kicad_pcb"
-      ${DeleteFileAssociation} "sch"
-      ${DeleteFileAssociation} "kicad_sch"
-      ${DeleteFileAssociation} "pro"
-      ${DeleteFileAssociation} "kicad_pro"
-      ${DeleteFileAssociation} "kicad_wks"
-    ${EndIf}
-  ${EndIf}
+  ;the associations are versioned so removing them unconditionally never touches another install
+  !insertmacro ExclusiveDetailPrint $(REMOVING_FILE_ASSOC)
+  ${DeleteFileAssociation} "kicad_pcb"
+  ${DeleteFileAssociation} "sch"
+  ${DeleteFileAssociation} "kicad_sch"
+  ${DeleteFileAssociation} "pro"
+  ${DeleteFileAssociation} "kicad_pro"
+  ${DeleteFileAssociation} "kicad_wks"
 
   ;Note - application registry keys are stored in the users individual registry hive (HKCU\Software\kicad".
   ;It might be possible to remove these keys as well but it would require a lot of testing of permissions
