@@ -872,8 +872,12 @@ Function un.onInit
 		; different account was used for elevation, all user-context operations will be performed for the user of that
 		; account. In this case, the fix causes the elevetion prompt to be displayed twice (one from Control Panel and
 		; one from the uninstaller).
+		; Never restart a silent uninstall. The restarted instance is not elevated and, with
+		; MULTIUSER_INSTALLMODE_ALLOW_ELEVATION_IF_SILENT 0, a silent all-users uninstall then aborts
+		; without removing anything while the caller (Intune, MECM, a SYSTEM script) sees success.
 		${if} ${UAC_IsAdmin}
 		${andif} $RunningAsShellUser = 0
+		${andifnot} ${Silent}
 			${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${UNINSTALL_FILENAME}" "open" "/shelluser $R0"
 			Quit
 		${endif}
