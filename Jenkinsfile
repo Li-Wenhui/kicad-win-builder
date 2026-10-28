@@ -5,6 +5,7 @@
 //   - Azure Credentials        (provides azureServicePrincipal for code signing)
 
 import groovy.transform.Field
+import org.jenkinsci.plugins.workflow.steps.FlowInterruptedException
 
 @Field def build_type = 'Release'
 @Field def archs_to_build = []
@@ -22,6 +23,8 @@ def do_init(list) {
       try {
         pwsh ".\\build.ps1 -Vcpkg -Latest -Arch ${item}"
         archs_to_build.add( item )
+      } catch (FlowInterruptedException e) {
+        throw e
       } catch (err) {
         currentBuild.result='UNSTABLE'
         echo 'Exception occurred: ' + err.toString()
@@ -44,6 +47,8 @@ def do_build(arches) {
         $latestFlag = (train == 'nightly') ? ' -Latest' : ''
         pwsh ".\\build.ps1 -Build -Arch ${arch} -BuildConfigName ${params.BUILD_CONFIG}" + $latestFlag
         archs_to_pack.add( arch )
+      } catch (FlowInterruptedException e) {
+        throw e
       } catch (err) {
         currentBuild.result='UNSTABLE'
         echo 'Exception occurred: ' + err.toString()
@@ -74,6 +79,8 @@ def do_package(arches, lite) {
           }
           
           pwsh  $cmd
+        } catch (FlowInterruptedException e) {
+          throw e
         } catch (err) {
           currentBuild.result='UNSTABLE'
           echo 'Exception occurred: ' + err.toString()
