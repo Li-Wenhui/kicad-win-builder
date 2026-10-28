@@ -89,6 +89,7 @@ pipeline {
     options {
       timestamps ()
       skipDefaultCheckout true
+      timeout(time: 12, unit: 'HOURS')
     }
     environment {
         LC_ALL = 'C'
@@ -204,24 +205,22 @@ pipeline {
     
     post {
       always {
-          node('master') {
-            script {
-                  // to get mailer to behave well
-                  if (currentBuild.result == null) {
-                      currentBuild.result = 'SUCCESS'
-                  }
-            }
-            step([$class: 'Mailer',
-                  notifyEveryUnstableBuild: true,
-                  recipients: "ci@kicad.org",
-                  sendToIndividuals: false])
-            script {
-              def status = currentBuild.result
-              def emoji = status == 'SUCCESS' ? ':check:' : (status == 'FAILURE' ? ':cross_mark:' : ':warning:')
-              def duration = currentBuild.durationString.replace(' and counting', '')
-              zulipSend stream: 'jenkins',
-                        message: "${emoji} **${params.BUILD_CONFIG}** — Build [#${env.BUILD_NUMBER}](${env.BUILD_URL}) ${status} (${duration})"
-            }
+          script {
+                // to get mailer to behave well
+                if (currentBuild.result == null) {
+                    currentBuild.result = 'SUCCESS'
+                }
+          }
+          step([$class: 'Mailer',
+                notifyEveryUnstableBuild: true,
+                recipients: "ci@kicad.org",
+                sendToIndividuals: false])
+          script {
+            def status = currentBuild.result
+            def emoji = status == 'SUCCESS' ? ':check:' : (status == 'FAILURE' ? ':cross_mark:' : ':warning:')
+            def duration = currentBuild.durationString.replace(' and counting', '')
+            zulipSend stream: 'jenkins',
+                      message: "${emoji} **${params.BUILD_CONFIG}** — Build [#${env.BUILD_NUMBER}](${env.BUILD_URL}) ${status} (${duration})"
           }
         }
     }
