@@ -19,6 +19,7 @@ function Get-Tool {
         [Parameter(Mandatory=$True)]
         [string]$DownloadPath,
         [Parameter(Mandatory=$True)]
+        [ValidatePattern('^([0-9A-Fa-f]{64}|[0-9A-Fa-f]{128})$')]
         [string]$Checksum,
         [Parameter(Mandatory=$False)]
         [bool]$ExtractZip = $False,
@@ -35,7 +36,8 @@ function Get-Tool {
 
         Invoke-WebRequest -Uri $Url -OutFile $DownloadPath -UserAgent "NativeHost" # needed user agent to make invoke-webrequest behave with source forge
 
-        $calculatedChecksum = ( Get-FileHash -Algorithm SHA256 $DownloadPath ).Hash
+        $checksumAlgorithm = if( $Checksum.Length -eq 128 ) { 'SHA512' } else { 'SHA256' }
+        $calculatedChecksum = ( Get-FileHash -Algorithm $checksumAlgorithm $DownloadPath ).Hash
         if( $calculatedChecksum -ne $Checksum )
         {
             Remove-Item -Path $DownloadPath -ErrorAction SilentlyContinue

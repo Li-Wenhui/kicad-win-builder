@@ -173,19 +173,22 @@ Import-Module $PSScriptRoot\KiBuild -Force -DisableNameChecking
 ## Base setup
 ###
 
-$vcpkgCommit = "66c0373dc7fca549e5803087b9487edfe3aca0a1";
+$vcpkgCommit = "0e5eb43501dab17aa055dd54bd7a8c018f330fe2";
 
-$cmakeVersion = "3.31.10"
+$cmakeVersion = "4.4.4"
 $cmakeFolder = "cmake-$cmakeVersion-windows-x86_64"
 $cmakeDownload = "https://github.com/Kitware/CMake/releases/download/v$cmakeVersion/cmake-$cmakeVersion-windows-x86_64.zip"
-$cmakeChecksum = "13D1A463D7130DF5339BAEDD63D8AE990AAF385062B2F42F372796143AE94086"
+$cmakeChecksum = "FAE40334673FD6002E87BD6B880EC6AE2D0811CA3E05230610CA4F6C8C69E4BEA083FAC356802143A280B6D2D12E619EF915130F19C2D64B7E10BC6B247B2D32"
 
-$ninjaFolder = 'ninja-win'
-$ninjaDownload = 'https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip'
-$ninjaChecksum = "F550FEC705B6D6FF58F2DB3C374C2277A37691678D6ABA463ADCBB129108467A"
+$ninjaVersion = '1.13.2'
+$ninjaFolder = "ninja-win-$ninjaVersion"
+$ninjaDownload = "https://github.com/ninja-build/ninja/releases/download/v$ninjaVersion/ninja-win.zip"
+$ninjaChecksum = "55D3D891E8FC6C8AD7F92E172125319896761E57C5125944613D9BBFA5B9374387E9FC1468AD5BCB31464F43FB1C455EA251343942595F42955DC67090AA12EE"
 
-$vswhereDownload = 'https://github.com/microsoft/vswhere/releases/download/2.8.4/vswhere.exe'
-$vswhereChecksum = "E50A14767C27477F634A4C19709D35C27A72F541FB2BA5C3A446C80998A86419"
+$vswhereVersion = '3.1.7'
+$vswhereFileName = "vswhere-$vswhereVersion.exe"
+$vswhereDownload = "https://github.com/microsoft/vswhere/releases/download/$vswhereVersion/vswhere.exe"
+$vswhereChecksum = "40C534EB27F079C15C9782F53F82C12DABFEDE4D3D85F0EDF8A855C2B0D5E12921A96506B37C210BEAB3C33220F8FF098447AD054E82D8C2603964975FC12076"
 
 $swigwinFolder = "swigwin-4.3.1"
 $swigwinDownload = "https://sourceforge.net/projects/swig/files/swigwin/$swigwinFolder/$swigwinFolder.zip/download?use_mirror=pilotfiber"
@@ -214,13 +217,13 @@ $sentryCliChecksum = "0D2F372D98F53EA4D4DF26161F1F821D5322B00A0227CE84EC939BF271
 $azureSignToolDownload = 'https://github.com/vcsjones/AzureSignTool/releases/download/v6.0.0/AzureSignTool-x64.exe'
 $azureSignToolChecksum = '012001BB072EE36719AECC570D4566C6407A49AE6E6E85DB8201F58122BCA967'
 
-$7zaFolderName = "7z2501-extra"
+$7zaFolderName = "7z2604-extra"
 $7zaArchiveName = "$7zaFolderName.zip"
 
-$pythonEmbedVersion = "3.13.2"
+$pythonEmbedVersion = "3.15.0"
 $pythonEmbedAmd64FolderName = "python-$pythonEmbedVersion-embed-amd64"
-$pythonEmbedAmd64Download = "https://www.python.org/ftp/python/$pythonEmbedVersion/python-$pythonEmbedVersion-embeddable-amd64.zip"
-$pythonEmbedAmd64Checksum = "5E47BD2733E351C337463976C9B36764C790FB28C6E5ADF0984D451D3AFFD737"
+$pythonEmbedAmd64Download = "https://www.python.org/ftp/python/$pythonEmbedVersion/python-$pythonEmbedVersion-embed-amd64.zip"
+$pythonEmbedAmd64Checksum = "9732FC79DCB923924BCDFCA4E95913DF377A2EC167AFE890B9EB67CA6DED22BCF230A2AF1376F3FFB8A5B333F3AC47DE4EA355733C27A280B46FAE8AF73EF7EE"
 
 Init-Paths $PSScriptRoot
 $BuilderPaths = Get-BuilderPaths
@@ -327,7 +330,7 @@ function Set-Aliases()
 
     if( -not (Test-Path alias:vswhere ) )
     {
-        $tmp = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath "vswhere.exe"
+        $tmp = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath $vswhereFileName
         Set-Alias vswhere $tmp -Option AllScope -Scope Global
     }
 
@@ -750,8 +753,8 @@ function Start-Init {
 
     Get-Tool -ToolName "vswhere" `
              -Url $vswhereDownload `
-             -DestPath ($BuilderPaths.SupportRoot+'vswhere.exe') `
-             -DownloadPath (Join-Path -Path $BuilderPaths.DownloadsRoot -ChildPath "vswhere.exe") `
+             -DestPath (Join-Path -Path $BuilderPaths.SupportRoot -ChildPath $vswhereFileName) `
+             -DownloadPath (Join-Path -Path $BuilderPaths.DownloadsRoot -ChildPath $vswhereFileName) `
              -Checksum $vswhereChecksum `
              -ExtractZip $False
 
