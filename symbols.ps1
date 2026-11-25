@@ -49,28 +49,17 @@ param(
 Import-Module ./KiBuild -Force
 
 Init-Paths $PSScriptRoot
-$BuilderPaths = Get-BuilderPaths
 
 $symbolTemp = Join-Path -Path $PSScriptRoot -ChildPath "/.build/symbols-temp/"
 
-$7zaFolderName = "7z2201-extra"
-
-if( -not (Test-Path alias:vswhere ) ) {
-    $tmp = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath "vswhere.exe"
-    Set-Alias vswhere $tmp -Option AllScope -Scope Global
-}
-
-if( -not (Test-Path alias:sentry-cli ) ) {
-    $tmp = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath "sentry-cli.exe"
-    Set-Alias sentry-cli $tmp -Option AllScope -Scope Global
+# build.ps1 -Init installs these tools and owns their versions, so copies of their paths here would go stale.
+foreach( $tool in 'vswhere', '7za', 'sentry-cli' ) {
+    if( -not (Test-Path "alias:$tool") ) {
+        throw "$tool is not available. Run ./build.ps1 -Init in this PowerShell session first."
+    }
 }
 
 Set-MSVCEnvironment
-
-if( -not (Test-Path alias:7za ) ) {
-    $tmp = Join-Path -Path $BuilderPaths.SupportRoot -ChildPath "$7zaFolderName/7za.exe"
-    Set-Alias 7za $tmp -Option AllScope -Scope Global
-}
 
 if( -not (Test-Path alias:symstore) ) {
     $tmp = Join-Path -Path $env:WindowsSdkDir -ChildPath "\Debuggers\x64\symstore.exe"
