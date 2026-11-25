@@ -54,13 +54,26 @@ This builds the latest version of KiCad master
 
 ==== Symbols
 
-`symbols.ps1` provides management functionality of KiCad's symbol storage. 
-This is intended for https://symbols.kicad.org and is simply a helper to invoke `symstore` and `agestore` to update symbols.
+`symbols.ps1` publishes KiCad's debug symbols to https://symbols.kicad.org and to Sentry.
+It needs the tools installed by `.\build.ps1 -Init`, run first in the same PowerShell session.
 
-It can be tested locally easily by placing a zip file containing pdbs into a new subfolder, in this example it will be called `.artifacts` as used
-by our jenkins process
+https://symbols.kicad.org is served from the `kicad-symbols` Cloudflare R2 bucket.
+`-PublishR2` runs `symstore` into a fresh local store, drops symstore's bookkeeping files and uploads the rest with
+`s5cmd` under the channel's prefix.
+The bucket's lifecycle rules expire `kicad-nightly` and `kicad-testing` by age, so there is no `agestore` step.
+`kicad-stable` is locked against overwrite and delete, so stable uploads only add new files.
+The endpoint comes from `-S3Endpoint` or `S3_ENDPOINT_URL`, and the credentials from `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY`.
 
-`.\symbols.ps1 -Publish -SourceZipPath \.artifacts\ -SymbolStore <localdiskpathtostorefiles>`
+`.\symbols.ps1 -PublishR2 -Channel kicad-nightly -SourcePath .\.artifacts\`
+
+`.\symbols.ps1 -PublishSentry -SourcePath .\.artifacts\`
+
+`-PublishSymStore` writes to any symstore path instead, which is handy for testing locally by placing a zip of pdbs in
+`.artifacts` as the Jenkins jobs do.
+`-CleanOldSymbols` runs `agestore` on that store and only matters for the old SMB share.
+
+`.\symbols.ps1 -PublishSymStore -SourcePath .\.artifacts\ -SymbolStore <localdiskpathtostorefiles>`
 
 == Credits
 - Brian Sidebotham who started the win-builder long ago in 2015

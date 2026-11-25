@@ -21,10 +21,14 @@ param(
     [Parameter(Position = 0, Mandatory=$True, ParameterSetName="publish_symstore")]
     [Switch]$PublishSymStore,
     
+    [Parameter(Position = 0, Mandatory=$True, ParameterSetName="publish_r2")]
+    [Switch]$PublishR2,
+
     [Parameter(Position = 0, Mandatory=$True, ParameterSetName="publish_sentry")]
     [Switch]$PublishSentry,
 
     [Parameter(Mandatory=$True, ParameterSetName="publish_symstore")]
+    [Parameter(Mandatory=$True, ParameterSetName="publish_r2")]
     [Parameter(Mandatory=$True, ParameterSetName="publish_sentry")]
 	[ValidateScript({Test-Path $_})]
     [string]$SourcePath,
@@ -34,10 +38,22 @@ param(
     [string]$SymbolStore,
     
     [Parameter(Mandatory=$False, ParameterSetName="publish_symstore")]
+    [Parameter(Mandatory=$False, ParameterSetName="publish_r2")]
     [string]$SymbolStoreProduct = "kicad",
     
     [Parameter(Mandatory=$False, ParameterSetName="publish_symstore")]
     [Switch]$CleanOldSymbols,
+
+    [Parameter(Mandatory=$True, ParameterSetName="publish_r2")]
+    [ValidateSet("kicad-nightly", "kicad-testing", "kicad-stable")]
+    [string]$Channel,
+
+    [Parameter(Mandatory=$False, ParameterSetName="publish_r2")]
+    [string]$Bucket = "kicad-symbols",
+
+    # The credentials come from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, which s5cmd reads itself.
+    [Parameter(Mandatory=$False, ParameterSetName="publish_r2")]
+    [string]$S3Endpoint = $env:S3_ENDPOINT_URL,
     
     [Parameter(Mandatory=$False, ParameterSetName="publish_sentry")]
     [string]$SentryOrg = "kicad",
@@ -52,8 +68,13 @@ Init-Paths $PSScriptRoot
 
 $symbolTemp = Join-Path -Path $PSScriptRoot -ChildPath "/.build/symbols-temp/"
 
+# s5cmd is given the store's path relative to $PSScriptRoot, which the jobs have proven, rather than an absolute
+# Windows path.
+$r2StoreName = ".build/symstore-r2"
+$r2Store = Join-Path -Path $PSScriptRoot -ChildPath $r2StoreName
+
 # build.ps1 -Init installs these tools and owns their versions, so copies of their paths here would go stale.
-foreach( $tool in 'vswhere', '7za', 'sentry-cli' ) {
+foreach( $tool in 'vswhere', '7za', 'sentry-cli', 's5cmd' ) {
     if( -not (Test-Path "alias:$tool") ) {
         throw "$tool is not available. Run ./build.ps1 -Init in this PowerShell session first."
     }
@@ -112,7 +133,8 @@ function script:Step-ExtractSymbolZip {
 
 function script:Step-SymStore {
     param (
-        [string]$path
+        [string]$path,
+        [string]$store
     )
 
     $source = Step-ExtractSymbolZip $path
@@ -122,7 +144,7 @@ function script:Step-SymStore {
     $ErrorActionPreference = 'Continue'
 
     Write-Host "Invoking symstore" -ForegroundColor Yellow
-    $output = symstore add /r /f $source /t $SymbolStoreProduct /s $SymbolStore /compress 2>&1 | ForEach-Object {
+    $output = symstore add /r /f $source /t $SymbolStoreProduct /s $store /compress 2>&1 | ForEach-Object {
         Write-Host $_
         "$_"
     }
@@ -170,9 +192,59 @@ function script:Step-SentryStore {
     }
 }
 
+function script:Step-UploadR2 {
+    # Debuggers only fetch the symbol files. symstore's bookkeeping exists for symstore del and agestore, and the
+    # bucket's lifecycle rules do that job instead.
+    $bookkeeping = (Join-Path $r2Store '000Admin'), (Join-Path $r2Store 'pingme.txt')
+    Remove-Item $bookkeeping -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem $r2Store -Recurse -Filter refs.ptr | Remove-Item -Force
+
+    if( -not (Get-ChildItem $r2Store -Recurse -File | Select-Object -First 1) ) {
+        throw "symstore produced no symbol files"
+    }
+
+    # Nightly and testing rewrite every object so their age-based expiry counts from the newest build that shipped
+    # the file. kicad-stable is under a bucket lock that refuses overwrites, so only missing files go there.
+    $copyFlags = @()
+
+    if( $Channel -eq 'kicad-stable' ) {
+        $copyFlags += '-n'
+    }
+
+    Write-Host "Uploading symbols to s3://$Bucket/$Channel/" -ForegroundColor Yellow
+
+    Push-Location $PSScriptRoot
+
+    try {
+        s5cmd --endpoint-url $S3Endpoint cp @copyFlags "$r2StoreName/*" "s3://$Bucket/$Channel/"
+    } finally {
+        Pop-Location
+    }
+
+    if( $LASTEXITCODE -ne 0 ) {
+        throw "Uploading symbols to R2 failed with exit code $LASTEXITCODE"
+    }
+}
+
+if( $PublishR2 ) {
+    if( -not $S3Endpoint ) {
+        throw "Pass -S3Endpoint or set S3_ENDPOINT_URL"
+    }
+
+    # A fresh local store per run, so nothing depends on an earlier run's contents.
+    Remove-Item $r2Store -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $r2Store | Out-Null
+
+    foreach( $source in Get-SymbolSources ) {
+        Step-SymStore $source $r2Store
+    }
+
+    Step-UploadR2
+}
+
 if( $PublishSymStore ) {
     foreach( $source in Get-SymbolSources ) {
-        Step-SymStore $source
+        Step-SymStore $source $SymbolStore
     }
 
     if( $CleanOldSymbols ) {
