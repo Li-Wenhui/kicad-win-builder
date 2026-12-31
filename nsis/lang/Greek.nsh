@@ -1,4 +1,4 @@
-;Additional text definitions for English
+﻿;Additional text definitions for English
 
 ;File name of license file
 LicenseLangString MUILicense ${LANG_GREEK} "..\COPYRIGHT.txt"
@@ -10,8 +10,10 @@ LangString WELCOME_PAGE_TEXT ${LANG_GREEK} "Αυτό το πρόγραμμα ε�
 Κάντε κλικ στο Επόμενο για να συνεχίσετε."
 
 ;Error messages
-LangString ERROR_WIN_MIN    ${LANG_GREEK} "A minimum of Windows 8.1 is required to install KiCad using this installer"
+LangString ERROR_WIN_MIN    ${LANG_GREEK} "Απαιτείται Windows 10 ή νεότερο (64 bit) για την εγκατάσταση του KiCad με αυτό το πρόγραμμα εγκατάστασης"
 LangString ERROR_WRONG_ARCH         ${LANG_GREEK} "This installer is for a different processor architecture (${ARCH}), please use the correct installer"
+LangString ERROR_WRONG_ARCH_X64     ${LANG_GREEK} "Αυτό το πρόγραμμα εγκατάστασης απαιτεί Windows 64 bit (x64). Σε Windows on ARM, χρησιμοποιήστε το πρόγραμμα εγκατάστασης arm64."
+LangString ERROR_PATH_TOO_LONG      ${LANG_GREEK} "Η διαδρομή εγκατάστασης είναι πολύ μεγάλη. Επιλέξτε μικρότερη διαδρομή (για παράδειγμα C:\KiCad\${KICAD_VERSION}) για να αποφύγετε τα όρια μήκους διαδρομής των Windows."
 
 ;Other languages
 LangString LANGUAGE_NAME_EN ${LANG_GREEK} "Αγγλικά"

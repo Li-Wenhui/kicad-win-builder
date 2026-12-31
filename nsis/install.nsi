@@ -1,4 +1,4 @@
-; Installation script for KiCad
+﻿; Installation script for KiCad
 ;
 ; This installation script requires NSIS (Nullsoft Scriptable Install System)
 ; version 3.x http://nsis.sourceforge.net/Main_Page
@@ -82,6 +82,11 @@
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME} ${KICAD_VERSION}"
 !define UNINST_ROOT "SHCTX"
 
+; Longest install path still leaving room for the longest file in the package
+!ifndef MAX_INSTALL_PATH_LEN
+  !define MAX_INSTALL_PATH_LEN 100
+!endif
+
 ;Define Python download url
 !ifndef PYTHON_VERSION
   !define PYTHON_VERSION "3.13.2"
@@ -112,6 +117,13 @@ Var DELETE_DOWNLOADED_FILES
 
 ;Properly display all languages (Installer will not work on Windows 95, 98 or ME!)
 Unicode true
+
+; Declare Windows 10/11 support and scale the installer UI on high-DPI displays
+ManifestSupportedOS win10
+ManifestDPIAware true
+
+; Local packaging: non-solid LZMA with the locally available NSIS build
+SetCompressor lzma
 
 CRCCheck force
 ;XPStyle on
@@ -195,7 +207,10 @@ UninstPage custom un.AskAboutSettings ;Custom page for asking about settings
 !include "lang\Chinese.nsh"
 !include "NsisMultiUserLang.nsh"
 
-VIProductVersion "0.0.0.0" ; Dummy version, because this can only be X.X.X.X
+!ifndef FILE_VERSION
+  !define FILE_VERSION "0.0.0.0"
+!endif
+VIProductVersion "${FILE_VERSION}" ; Windows requires X.X.X.X
 VIAddVersionKey "ProductName" "${COMPANY_NAME}"
 VIAddVersionKey "CompanyName" "${COMPANY_NAME}"
 VIAddVersionKey "LegalCopyright" "${COMPANY_NAME}"
@@ -357,6 +372,14 @@ Function onDirectoryPageShow
 FunctionEnd
 
 Function onDirectoryPageLeave
+  ; The deepest staged library path is about 154 characters; keep the total
+  ; install path within the classic Windows MAX_PATH limit.
+  StrLen $0 $INSTDIR
+  ${If} $0 > ${MAX_INSTALL_PATH_LEN}
+    MessageBox MB_ICONEXCLAMATION|MB_OK $(ERROR_PATH_TOO_LONG)
+    Abort
+  ${EndIf}
+
   !insertmacro KiCadRunningProccessesCheck
 
   ${nsProcess::Unload}
@@ -536,48 +559,6 @@ SectionGroup -$(TITLE_SEC_DOCS) SEC06
     SetOutPath "$INSTDIR\share\doc\kicad\help\en"
     File /nonfatal /r "..\share\doc\kicad\help\en\*"
   SectionEnd
-  Section -$(LANGUAGE_NAME_DE) SEC06_DE
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\de"
-    File /nonfatal /r "..\share\doc\kicad\help\de\*"
-  SectionEnd
-  Section -$(LANGUAGE_NAME_ES) SEC06_ES
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\es"
-    File /nonfatal /r "..\share\doc\kicad\help\es\*"
-  SectionEnd
-  Section -$(LANGUAGE_NAME_FR) SEC06_FR
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\fr"
-    File /nonfatal /r "..\share\doc\kicad\help\fr\*"
-  SectionEnd
-  Section -$(LANGUAGE_NAME_IT) SEC06_IT
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\it"
-    File /nonfatal /r "..\share\doc\kicad\help\it\*"
-  SectionEnd
-  Section -$(LANGUAGE_NAME_JA) SEC06_JA
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\ja"
-    File /nonfatal /r "..\share\doc\kicad\help\ja\*"
-  SectionEnd
-  Section -$(LANGUAGE_NAME_NL) SEC06_NL
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\nl"
-    File /nonfatal /r "..\share\doc\kicad\help\nl\*"
-  SectionEnd
-  Section -$(LANGUAGE_NAME_PL) SEC06_PL
-	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
-    SetOverwrite try
-    SetOutPath "$INSTDIR\share\doc\kicad\help\pl"
-    File /nonfatal /r "..\share\doc\kicad\help\pl\*"
-  SectionEnd
   Section -$(LANGUAGE_NAME_ZH) SEC06_ZH
 	!insertmacro ExclusiveDetailPrint $(INSTALLING_DOCUMENTATION)
     SetOverwrite try
@@ -711,13 +692,6 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC05} $(DESC_SEC_DEMOS)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC06} $(DESC_SEC_DOCS)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_EN} $(DESC_SEC_DOCS_EN)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_DE} $(DESC_SEC_DOCS_DE)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_ES} $(DESC_SEC_DOCS_ES)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_FR} $(DESC_SEC_DOCS_FR)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_IT} $(DESC_SEC_DOCS_IT)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_JA} $(DESC_SEC_DOCS_JA)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_NL} $(DESC_SEC_DOCS_NL)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_PL} $(DESC_SEC_DOCS_PL)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC06_ZH} $(DESC_SEC_DOCS_ZH)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC07} $(DESC_SEC_FILE_ASSOC)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC08} $(DESC_SEC_START_MENU)
@@ -737,19 +711,21 @@ Function .onInit
       MessageBox MB_OK|MB_TOPMOST $(ERROR_WRONG_ARCH)
       Quit
     ${endif}
-  !endif
-
-  !if ${ARCH} == 'x86_64'
     SetRegView 64
-  !else if ${ARCH} == 'arm64'
+  !else if ${ARCH} == 'x86_64'
+    ; Reject 32-bit Windows and Windows on ARM (use the arm64 package there)
+    ${IfNot} ${RunningX64}
+      MessageBox MB_OK|MB_TOPMOST $(ERROR_WRONG_ARCH_X64)
+      Quit
+    ${endif}
     SetRegView 64
   !else
     SetRegView 32
   !endif
 
   !ifdef MSVC
-  ; MSVC builds use python 3.8+ which dropped windows 7 support and will crash
-  ${IfNot} ${AtLeastWin8.1}
+  ; The bundled Python 3.14 runtime and wxWidgets 3.4 require Windows 10 or newer
+  ${IfNot} ${AtLeastWin10}
       MessageBox MB_OK|MB_TOPMOST $(ERROR_WIN_MIN)
       Quit
   ${EndIf}
@@ -1040,20 +1016,6 @@ Function EnableLiteMode
     !insertmacro UnselectSection ${SEC06}
     !insertmacro SetSectionFlag ${SEC06_EN} ${SF_RO}
     !insertmacro UnselectSection ${SEC06_EN}
-    !insertmacro SetSectionFlag ${SEC06_DE} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_DE}
-    !insertmacro SetSectionFlag ${SEC06_ES} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_ES}
-    !insertmacro SetSectionFlag ${SEC06_FR} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_FR}
-    !insertmacro SetSectionFlag ${SEC06_IT} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_IT}
-    !insertmacro SetSectionFlag ${SEC06_JA} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_JA}
-    !insertmacro SetSectionFlag ${SEC06_NL} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_NL}
-    !insertmacro SetSectionFlag ${SEC06_PL} ${SF_RO}
-    !insertmacro UnselectSection ${SEC06_PL}
     !insertmacro SetSectionFlag ${SEC06_ZH} ${SF_RO}
     !insertmacro UnselectSection ${SEC06_ZH}
   !endif

@@ -1,4 +1,4 @@
-;Additional text definitions for Spanish
+﻿;Additional text definitions for Spanish
 
 ;File name of license file
 LicenseLangString MUILicense ${LANG_SPANISH} "..\COPYRIGHT.txt"
@@ -10,8 +10,10 @@ Este es un software libre de código abierto licenciado bajo GPL.$\r$\n$\r$\n\
 Pulse Siguiente para continuar."
 
 ;Error messages
-LangString ERROR_WIN_MIN    ${LANG_SPANISH} "A minimum of Windows 8.1 is required to install KiCad using this installer"
+LangString ERROR_WIN_MIN    ${LANG_SPANISH} "Para instalar KiCad con este instalador se requiere Windows 10 o posterior (64 bits)"
 LangString ERROR_WRONG_ARCH         ${LANG_SPANISH} "This installer is for a different processor architecture (${ARCH}), please use the correct installer"
+LangString ERROR_WRONG_ARCH_X64     ${LANG_SPANISH} "Este instalador requiere Windows de 64 bits (x64). En Windows on ARM, utilice el instalador arm64."
+LangString ERROR_PATH_TOO_LONG      ${LANG_SPANISH} "La ruta de instalación es demasiado larga. Elija una ruta más corta (por ejemplo, C:\KiCad\${KICAD_VERSION}) para evitar los límites de longitud de rutas de Windows."
 
 ;Other languages
 LangString LANGUAGE_NAME_EN ${LANG_SPANISH} "Inglés"

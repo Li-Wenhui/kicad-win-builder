@@ -1,0 +1,15 @@
+{
+    "name": "KiCad 11.0.0-rc1 local rebuild (reuse existing resources)",
+    "output_prefix": "kicad-",
+    "package_version": "11.0.0-rc1-553-g79ff3b55bb",
+    "train": "stable",
+    "build_mode": "Release",
+    "nsis": {
+        "file": "install.nsi"
+    },
+    "sources": {},
+    "custom_python": false,
+    "vcpkg": {
+        "manifest_mode": true
+    }
+}

@@ -10,8 +10,10 @@ This is free open source software licensed under the GPL.$\r$\n$\r$\n\
 Click Next to continue."
 
 ;Error messages
-LangString ERROR_WIN_MIN    ${LANG_ENGLISH} "A minimum of Windows 8.1 is required to install KiCad using this installer"
+LangString ERROR_WIN_MIN    ${LANG_ENGLISH} "Windows 10 or newer (64-bit) is required to install KiCad using this installer"
 LangString ERROR_WRONG_ARCH         ${LANG_ENGLISH} "This installer is for a different processor architecture (${ARCH}), please use the correct installer"
+LangString ERROR_WRONG_ARCH_X64     ${LANG_ENGLISH} "This installer requires 64-bit (x64) Windows. On Windows on ARM, please use the arm64 installer."
+LangString ERROR_PATH_TOO_LONG      ${LANG_ENGLISH} "The installation path is too long. Please choose a shorter path (for example, C:\KiCad\${KICAD_VERSION}) to avoid Windows path-length limits."
 
 ;Other languages
 LangString LANGUAGE_NAME_EN ${LANG_ENGLISH} "English"

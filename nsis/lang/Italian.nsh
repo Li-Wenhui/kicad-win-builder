@@ -1,4 +1,4 @@
-;Additional text definitions for Italian
+﻿;Additional text definitions for Italian
 
 ;File name of license file
 LicenseLangString MUILicense ${LANG_ITALIAN} "..\COPYRIGHT.txt"
@@ -10,8 +10,10 @@ Questo è software libero / open source pubblicato con licenza GPL.$\r$\n$\r$\n\
 Fare clic su Avanti per continuare."
 
 ;Error messages
-LangString ERROR_WIN_MIN    ${LANG_ITALIAN} "A minimum of Windows 8.1 is required to install KiCad using this installer"
+LangString ERROR_WIN_MIN    ${LANG_ITALIAN} "Per installare KiCad con questo programma di installazione è richiesto Windows 10 o versioni successive (64 bit)"
 LangString ERROR_WRONG_ARCH         ${LANG_ITALIAN} "This installer is for a different processor architecture (${ARCH}), please use the correct installer"
+LangString ERROR_WRONG_ARCH_X64     ${LANG_ITALIAN} "Questo programma di installazione richiede Windows a 64 bit (x64). Su Windows on ARM, utilizzare il programma di installazione arm64."
+LangString ERROR_PATH_TOO_LONG      ${LANG_ITALIAN} "Il percorso di installazione è troppo lungo. Scegliere un percorso più corto (ad esempio C:\KiCad\${KICAD_VERSION}) per evitare i limiti di lunghezza dei percorsi di Windows."
 
 ;Other languages
 LangString LANGUAGE_NAME_EN ${LANG_ITALIAN} "Inglese"

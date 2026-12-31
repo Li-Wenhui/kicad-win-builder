@@ -1,4 +1,4 @@
-;Additional text definitions for Chinese
+﻿;Additional text definitions for Chinese
 
 ;File name of license file
 LicenseLangString MUILicense ${LANG_SIMPCHINESE} "..\COPYRIGHT.txt"
@@ -10,8 +10,10 @@ LangString WELCOME_PAGE_TEXT ${LANG_SIMPCHINESE} "此安装程序将指导您完
 单击“下一步”继续。"
 
 ;Error messages
-LangString ERROR_WIN_MIN    ${LANG_SIMPCHINESE} "要使用此安装程序安装 KiCad，至少需要 Windows 8.1"
+LangString ERROR_WIN_MIN    ${LANG_SIMPCHINESE} "要使用此安装程序安装 KiCad，需要 Windows 10 或更高版本（64 位）"
 LangString ERROR_WRONG_ARCH         ${LANG_SIMPCHINESE} "该安装程序适用于不同的处理器架构 (${ARCH})，请使用正确的安装程序"
+LangString ERROR_WRONG_ARCH_X64     ${LANG_SIMPCHINESE} "该安装程序需要 64 位 (x64) Windows。在 Windows on ARM 上，请使用 arm64 安装程序。"
+LangString ERROR_PATH_TOO_LONG      ${LANG_SIMPCHINESE} "安装路径过长。请选择较短的路径（例如 C:\KiCad\${KICAD_VERSION}），以免超出 Windows 路径长度限制。"
 
 ;Other languages
 LangString LANGUAGE_NAME_EN ${LANG_SIMPCHINESE} "英语"

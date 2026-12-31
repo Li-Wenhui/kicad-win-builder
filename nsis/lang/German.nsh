@@ -1,4 +1,4 @@
-;Additional text definitions for German
+﻿;Additional text definitions for German
 
 ;File name of license file
 LicenseLangString MUILicense ${LANG_GERMAN} "..\COPYRIGHT.txt"
@@ -10,8 +10,10 @@ KiCad ist freie Quelloffene Software lizenziert unter den Bestimmungen der GPL.$
 Klicken Sie auf Weiter um fortzufahren."
 
 ;Error messages
-LangString ERROR_WIN_MIN    ${LANG_GERMAN} "A minimum of Windows 8.1 is required to install KiCad using this installer"
+LangString ERROR_WIN_MIN    ${LANG_GERMAN} "Für die Installation von KiCad mit diesem Installationsprogramm ist Windows 10 oder neuer (64 Bit) erforderlich"
 LangString ERROR_WRONG_ARCH         ${LANG_GERMAN} "This installer is for a different processor architecture (${ARCH}), please use the correct installer"
+LangString ERROR_WRONG_ARCH_X64     ${LANG_GERMAN} "Dieses Installationsprogramm erfordert 64-Bit-Windows (x64). Unter Windows on ARM verwenden Sie bitte das arm64-Installationsprogramm."
+LangString ERROR_PATH_TOO_LONG      ${LANG_GERMAN} "Der Installationspfad ist zu lang. Bitte wählen Sie einen kürzeren Pfad (z. B. C:\KiCad\${KICAD_VERSION}), um die Windows-Pfadlängenbeschränkung nicht zu überschreiten."
 
 ;Other languages
 LangString LANGUAGE_NAME_EN ${LANG_GERMAN} "Englisch"

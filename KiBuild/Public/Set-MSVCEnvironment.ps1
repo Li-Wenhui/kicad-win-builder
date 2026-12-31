@@ -70,6 +70,23 @@ function Set-MSVCEnvironment() {
         Write-Error -Message "Could not find MSVC Environment" -Exception ([System.IO.FileNotFoundException]::new()) -ErrorAction Stop
     }
 
+    # Local workaround: the sandbox blocks reg.exe, so VsDevCmd.bat cannot discover the
+    # Windows SDK. Add the installed SDK tools, headers and libraries explicitly.
+    $sdkRoot = 'C:\Program Files (x86)\Windows Kits\10'
+    $sdkVer = '10.0.26100.0'
+    $sdkBin = Join-Path $sdkRoot "bin\$sdkVer\x64"
+    if( Test-Path (Join-Path $sdkBin 'rc.exe') )
+    {
+        if( $env:Path -notlike "*$sdkBin*" ) { $env:Path = "$sdkBin;" + $env:Path }
+        $incDirs = @( 'ucrt', 'shared', 'um', 'winrt', 'cppwinrt' ) | ForEach-Object { Join-Path $sdkRoot "Include\$sdkVer\$_" } | Where-Object { Test-Path $_ }
+        if( $incDirs -and ($env:INCLUDE -notlike "*$($incDirs[0])*") ) { $env:INCLUDE = (($env:INCLUDE, ($incDirs -join ';')) -join ';').TrimStart(';') }
+        $libDirs = @( 'ucrt\x64', 'um\x64' ) | ForEach-Object { Join-Path $sdkRoot "Lib\$sdkVer\$_" } | Where-Object { Test-Path $_ }
+        if( $libDirs -and ($env:LIB -notlike "*$($libDirs[0])*") ) { $env:LIB = (($env:LIB, ($libDirs -join ';')) -join ';').TrimStart(';') }
+        if( -not $env:WindowsSdkDir ) { $env:WindowsSdkDir = "$sdkRoot\" }
+        if( -not $env:WindowsSdkVerBinPath ) { $env:WindowsSdkVerBinPath = "$sdkBin\" }
+        if( -not $env:WindowsSdkVersion ) { $env:WindowsSdkVersion = $sdkVer }
+    }
+
     
     if( -not (Test-Path alias:cmake ) )
     {

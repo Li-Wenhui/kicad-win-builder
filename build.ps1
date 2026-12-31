@@ -99,7 +99,7 @@ param(
     [Parameter(Mandatory=$False, ParameterSetName="vcpkg")]
     [Parameter(Mandatory=$False, ParameterSetName="package")]
     [Parameter(Mandatory=$False, ParameterSetName="preparepackage")]
-    [string]$BuildConfigName = 'kicad-nightly',
+    [string]$BuildConfigName = 'kicad-10.0.10-local',
 
     [Parameter(Mandatory=$False, ParameterSetName="build")]
     [Parameter(Mandatory=$False, ParameterSetName="package")]
@@ -483,6 +483,55 @@ function Install-Library {
     Pop-Location
 }
 
+function Update-Footprint3DModelEnvVar {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$True)]
+        [string]$Path,
+        [Parameter(Mandatory=$False)]
+        [string]$VersionMajor = ''
+    )
+
+    if( -not (Test-Path -LiteralPath $Path) ) {
+        Write-Warning "Path $Path not found, skipping 3D model environment variable update"
+        return
+    }
+
+    # Libraries are shared across release branches. Normalize any KICAD<n>_3DMODEL_DIR
+    # reference to the versioned variable name of the KiCad release being packaged.
+    if( -not $VersionMajor ) {
+        $VersionMajor = (Get-KiCad-Version).Split('.')[0]
+    }
+
+    if( -not $VersionMajor ) {
+        Write-Warning "Unable to determine KiCad major version, skipping 3D model environment variable update"
+        return
+    }
+
+    $targetVar = "KICAD${VersionMajor}_3DMODEL_DIR"
+    $targetToken = '${' + $targetVar + '}'
+    $targetTokenReplacement = $targetToken.Replace('$', '$$')
+    $tokenPattern = '\$\{KICAD\d+_3DMODEL_DIR\}'
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $updated = 0
+
+    Write-Host "Normalizing 3D model environment variable to ${targetVar} in ${Path}" -ForegroundColor Yellow
+
+    $files = Get-ChildItem -LiteralPath $Path -Recurse -File |
+        Where-Object { $_.Extension -eq '.kicad_mod' -or $_.Extension -eq '.kicad_pcb' }
+
+    foreach( $file in $files ) {
+        $text = [System.IO.File]::ReadAllText($file.FullName)
+        $newText = [regex]::Replace($text, $tokenPattern, $targetTokenReplacement)
+        if( $newText -ne $text ) {
+            [System.IO.File]::WriteAllText($file.FullName, $newText, $utf8NoBom)
+            $updated++
+        }
+    }
+
+    Write-Host "Updated ${updated} files to ${targetVar}" -ForegroundColor Green
+}
+
 function Install-Kicad {
     [CmdletBinding()]
     param(
@@ -524,6 +573,65 @@ function Install-Kicad {
 
     #restore path
     Pop-Location
+}
+
+function script:Set-KiCadSemanticVersionOverride {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$True)]
+        [string]$Version,
+        [Parameter(Mandatory=$True)]
+        [string]$SourcePath
+    )
+
+    $candidates = @(
+        (Join-Path $SourcePath 'cmake\KiCadVersion.cmake'),
+        (Join-Path $SourcePath 'CMakeModules\KiCadVersion.cmake')
+    )
+    $srcFile = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if( -not $srcFile ) {
+        Write-Warning "KiCadVersion.cmake not found, skipping semantic version override"
+        return
+    }
+
+    $original = [System.IO.File]::ReadAllText($srcFile)
+    $overrideValue = "$Version-unknown"
+    $newText = [regex]::Replace($original, '(set\s*\(\s*KICAD_SEMANTIC_VERSION\s+")[^"]*(")', "`${1}$overrideValue`${2}")
+    if( $newText -eq $original ) {
+        Write-Host "KICAD_SEMANTIC_VERSION already set to $overrideValue in $srcFile"
+        return
+    }
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($srcFile, $newText, $utf8NoBom)
+
+    $relPath = $srcFile.Substring($SourcePath.TrimEnd('\').Length + 1).Replace('\','/')
+    Write-Host "Overriding KICAD_SEMANTIC_VERSION to $overrideValue in $relPath for this build" -ForegroundColor Yellow
+    & git -C $SourcePath update-index --skip-worktree -- $relPath
+    $script:kicadVersionOverride = @{
+        File = $srcFile
+        RelativePath = $relPath
+        Original = $original
+        Skipped = ($LastExitCode -eq 0)
+    }
+}
+
+function script:Restore-KiCadSemanticVersionOverride {
+    if( -not $script:kicadVersionOverride ) {
+        return
+    }
+
+    $info = $script:kicadVersionOverride
+    $script:kicadVersionOverride = $null
+
+    if( Test-Path -LiteralPath $info.File ) {
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($info.File, $info.Original, $utf8NoBom)
+    }
+
+    if( $info.Skipped ) {
+        & git -C (Get-Source-Path kicad) update-index --no-skip-worktree -- $info.RelativePath
+    }
 }
 
 function Build-Kicad {
@@ -581,6 +689,13 @@ function Build-Kicad {
         '-DKICAD_WIN32_DPI_AWARE=ON'
     )
 
+    # Local reuse: link against the preinstalled vcpkg manifest root instead of
+    # running a manifest install inside the build tree.
+    if( $buildConfig.vcpkg -and $buildConfig.vcpkg.reuse_installed ) {
+        $cmakeArgs += '-DVCPKG_MANIFEST_INSTALL=OFF'
+        $cmakeArgs += "-DVCPKG_INSTALLED_DIR=$($settings.VcpkgPath.Replace('\','/'))/installed"
+    }
+
     if( $settings.SentryDsn -ne "" ) {
         $cmakeArgs += '-DKICAD_USE_SENTRY=ON';
         $cmakeArgs += "-DKICAD_SENTRY_DSN=$($settings.SentryDsn)";
@@ -604,35 +719,43 @@ function Build-Kicad {
         }
     }
 
-    $cmakeArgs += '-S';
-    $cmakeArgs += '.';
-    # ignore cmake dumping to stderr
-    # the boost warnings will cause it to treat it as a failed command
-    & cmake $cmakeArgs  2>&1
-
-    if ($LastExitCode -ne 0) {
-        Write-Error "Failure generating cmake"
-        Pop-Location
-        Exit [ExitCodes]::CMakeGenerationFailure
-    } else {
-        Write-Host "Invoking cmake build" -ForegroundColor Yellow
-
-        & {
-            $ErrorActionPreference = 'SilentlyContinue'
-            cmake --build $cmakeBuildFolder -j 2>&1 | % ToString
-        }
-
-        if ($LastExitCode -ne 0) {
-            Write-Error "Failure with cmake build"
-            Pop-Location
-            Exit [ExitCodes]::CMakeBuildFailure
-        } else {
-            Write-Host "Build complete" -ForegroundColor Green
-        }
+    # Local override: branch builds still carry the previous release's
+    # KICAD_SEMANTIC_VERSION, which drives the Windows version resources.
+    if( $buildConfig.kicad_version ) {
+        Set-KiCadSemanticVersionOverride -Version $buildConfig.kicad_version -SourcePath (Get-Source-Path kicad)
     }
 
-    #restore path
-    Pop-Location
+    try {
+        $cmakeArgs += '-S';
+        $cmakeArgs += '.';
+        # ignore cmake dumping to stderr
+        # the boost warnings will cause it to treat it as a failed command
+        & cmake $cmakeArgs  2>&1
+
+        if ($LastExitCode -ne 0) {
+            Write-Error "Failure generating cmake"
+            Exit [ExitCodes]::CMakeGenerationFailure
+        } else {
+            Write-Host "Invoking cmake build" -ForegroundColor Yellow
+
+            & {
+                $ErrorActionPreference = 'SilentlyContinue'
+                cmake --build $cmakeBuildFolder -j 2>&1 | % ToString
+            }
+
+            if ($LastExitCode -ne 0) {
+                Write-Error "Failure with cmake build"
+                Exit [ExitCodes]::CMakeBuildFailure
+            } else {
+                Write-Host "Build complete" -ForegroundColor Green
+            }
+        }
+    }
+    finally {
+        Restore-KiCadSemanticVersionOverride
+        #restore path
+        Pop-Location
+    }
 }
 
 function script:Get-Source-Repo ([string] $sourceKey, [string] $defaultRepo) {
@@ -935,6 +1058,17 @@ function Get-KiCad-PackageVersion {
 
     if( $buildConfig.train -eq "stable" )
     {
+        if( [string]::IsNullOrWhiteSpace($buildConfig.package_version) -or $buildConfig.package_version -eq "git-describe" )
+        {
+            Push-Location (Get-Source-Path kicad)
+
+            $revCount = (git describe --tags --long)
+
+            Pop-Location
+
+            return "$revCount"
+        }
+
         return $buildConfig.package_version
     }
     else
@@ -950,6 +1084,13 @@ function Get-KiCad-PackageVersion {
 }
 
 function Get-KiCad-Version {
+    # Local override: the checked-out branch may not have KiCadVersion.cmake
+    # bumped yet (it is only updated when a release tag is cut upstream).
+    if( $buildConfig.kicad_version )
+    {
+        return $buildConfig.kicad_version
+    }
+
     $srcFile = Join-Path -Path (Get-Source-Path kicad) -ChildPath "CMakeModules\KiCadVersion.cmake"
     if( -not (Test-Path $srcFile ) )
     {
@@ -1009,6 +1150,34 @@ function Sign-File {
 }
 
 
+function script:Clear-PackageStaging([string]$Root) {
+    if( -not (Test-Path -LiteralPath $Root) ) {
+        return
+    }
+
+    # Remove contents bottom-up instead of deleting the root recursively.
+    # This tolerates empty directories that an antivirus/indexer may still
+    # hold open and avoids slow bulk deletes on spinning disks.
+    $files = Get-ChildItem -LiteralPath $Root -Recurse -Force -File -ErrorAction SilentlyContinue
+    foreach( $file in $files ) {
+        try {
+            [System.IO.File]::Delete($file.FullName)
+        } catch {
+            Write-Warning "Could not remove staging file $($file.FullName): $($_.Exception.Message)"
+        }
+    }
+
+    $dirs = Get-ChildItem -LiteralPath $Root -Recurse -Force -Directory -ErrorAction SilentlyContinue |
+        Sort-Object { $_.FullName.Length } -Descending
+    foreach( $dir in $dirs ) {
+        try {
+            [System.IO.Directory]::Delete($dir.FullName, $false)
+        } catch {
+            # Empty directory still held open; it will be reused as-is.
+        }
+    }
+}
+
 function Start-Prepare-Package {
     [CmdletBinding()]
     param(
@@ -1050,7 +1219,9 @@ function Start-Prepare-Package {
     $triplet = Get-Vcpkg-Triplet -Arch $arch
     $buildName = Get-Build-Name -Arch $arch -BuildType $buildType
 
-    if($buildConfig.vcpkg.manifest_mode) {
+    if( $buildConfig.vcpkg -and $buildConfig.vcpkg.reuse_installed ) {
+        $vcpkgInstalledRoot = Join-Path -Path $settings["VcpkgPath"] -ChildPath "installed\$triplet\"
+    } elseif($buildConfig.vcpkg.manifest_mode) {
         $kiPath = Get-Source-Path kicad
         $vcpkgInstalledRoot = Join-Path -Path $kiPath -ChildPath "build/$buildName/vcpkg_installed/$triplet/"
     } else {
@@ -1064,10 +1235,7 @@ function Start-Prepare-Package {
     $destEtc = Join-Path -Path $destRoot -ChildPath "etc\"
 
     # Now delete the existing output content
-    if( Test-Path $destRoot )
-    {
-        Remove-Item $destRoot -Recurse -Force
-    }
+    Clear-PackageStaging -Root $destRoot
 
     Install-Kicad -arch $arch -buildType $buildType
 
@@ -1171,7 +1339,10 @@ function Start-Prepare-Package {
 
         ### but delete the scripts folder as this stuff is mostly host based paths
         ### We will create these later
-        Remove-Item (Join-Path -Path $destBin -ChildPath "\Scripts\") -Recurse -ErrorAction SilentlyContinue
+        $scriptsDir = Join-Path -Path $destBin -ChildPath "Scripts"
+        if( Test-Path -LiteralPath $scriptsDir ) {
+            [System.IO.Directory]::Delete($scriptsDir, $true)
+        }
 
         $siteCustomizeSource = Join-Path -Path $PSScriptRoot -ChildPath "\support\sitecustomize.py"
         $siteCustomizeDest = Join-Path -Path $destBin -ChildPath "Lib/site-packages"
@@ -1198,7 +1369,7 @@ function Start-Prepare-Package {
             $wxRequirements = Join-Path -Path $PSScriptRoot -ChildPath "\support\wxrequirements.txt"
 
             Write-Host "Making sure the wxPython requirements are included"
-            & $pythonBin -m pip install -r $wxRequirements
+            & $pythonBin -m pip install --disable-pip-version-check --no-input -r $wxRequirements
             if ($LastExitCode -ne 0) {
                 Write-Error "Error installing wxpython requirements"
                 Exit [ExitCodes]::WxPythonRequirements
@@ -1207,7 +1378,7 @@ function Start-Prepare-Package {
             $extraRequirements = Join-Path -Path $PSScriptRoot -ChildPath "\support\extrarequirements.txt"
 
             Write-Host "Making sure the wxPython requirements are included"
-            & $pythonBin -m pip install -r $extraRequirements
+            & $pythonBin -m pip install --disable-pip-version-check --no-input -r $extraRequirements
             if ($LastExitCode -ne 0) {
                 Write-Error "Error installing extra requirements"
                 Exit [ExitCodes]::ExtraRequirements
@@ -1216,6 +1387,19 @@ function Start-Prepare-Package {
 
         ### patch python manifest
         Patch-Python-Manifest -PythonRoot $destBin
+    }
+    else {
+        # The embedded Python interpreter still requires its standard library
+        # (encodings, etc.) even when pip/wxPython setup is disabled.
+        $python3Source = "$vcpkgInstalledRootPrimary\tools\python3\*"
+        Write-Host "Copying python3 runtime $python3Source to $destBin"
+        Copy-Item $python3Source -Destination $destBin -Recurse -Force
+        $scriptsDir = Join-Path -Path $destBin -ChildPath "Scripts"
+        if( Test-Path -LiteralPath $scriptsDir ) {
+            [System.IO.Directory]::Delete($scriptsDir, $true)
+        }
+        Copy-Item (Join-Path -Path $PSScriptRoot -ChildPath "support\sitecustomize.py") -Destination (Join-Path -Path $destBin -ChildPath "Lib\site-packages") -Force
+        Copy-Item (Join-Path -Path $PSScriptRoot -ChildPath "support\kicad-cmd.bat") -Destination $destBin -Force
     }
 
     ## now libxslt
@@ -1254,6 +1438,12 @@ function Start-Prepare-Package {
         $env:Path = $originalEnvPath
 
         Install-Library -arch $arch -buildType $buildType -libraryFolderName kicad-footprints
+
+        # Footprint repositories reference the 3D model variable of an earlier major
+        # version. Normalize references to the major version being packaged.
+        Update-Footprint3DModelEnvVar -Path (Join-Path -Path $destShare -ChildPath "kicad\footprints") -VersionMajor (($kicadVersion -split '\.')[0])
+        Update-Footprint3DModelEnvVar -Path (Join-Path -Path $destShare -ChildPath "kicad\demos") -VersionMajor (($kicadVersion -split '\.')[0])
+
         Install-Library -arch $arch -buildType $buildType -libraryFolderName kicad-packages3D
         Install-Library -arch $arch -buildType $buildType -libraryFolderName kicad-templates
 
@@ -1369,7 +1559,7 @@ function Start-Package-Nsis {
     $badFile = Join-Path -Path $destRoot -ChildPath "share\kicad\demos\kit-dev-coldfire-xilinx_5213\kit-dev-coldfire.pretty\DSUB-9_Female_Horizontal_P2.77x2.84mm_EdgePinOffset7.70mm_Housed_MountingHolesOffset9.12mm.kicad_mod"
     if( Test-Path -Path $badFile )
     {
-        Remove-Item -Path $badFile
+        [System.IO.File]::Delete($badFile)
     }
 
 
@@ -1393,6 +1583,11 @@ function Start-Package-Nsis {
 
     $outFileName = "$($buildConfig.output_prefix)$packageVersion-$nsisArch$outTags.exe"
 
+    # Windows version resources require exactly four numeric components (X.X.X.X)
+    $fileVersionParts = @($kicadVersion -split '[^0-9]+' | Where-Object { $_ -ne '' })
+    while( $fileVersionParts.Count -lt 4 ) { $fileVersionParts += '0' }
+    $fileVersion = ($fileVersionParts | Select-Object -First 4) -join '.'
+
     $destKicadShare = Join-Path -Path $destRoot -ChildPath "share\kicad"
 
     if( $lite )
@@ -1414,6 +1609,7 @@ function Start-Package-Nsis {
 
         makensis /DPACKAGE_VERSION=$packageVersion `
             /DKICAD_VERSION=$kicadVersion `
+            /DFILE_VERSION=$fileVersion `
             /DOUTFILE="..\..\$outFileName" `
             /DARCH="$nsisArch" `
             /DLIBRARIES_TAG="$libRefName" `
@@ -1425,6 +1621,7 @@ function Start-Package-Nsis {
     {
         makensis /DPACKAGE_VERSION=$packageVersion `
             /DKICAD_VERSION=$kicadVersion `
+            /DFILE_VERSION=$fileVersion `
             /DOUTFILE="..\..\$outFileName" `
             /DARCH="$nsisArch" `
             /DVCRUNTIME_MINIMUM_BLD="$vcredistBuild" `
@@ -1479,7 +1676,13 @@ function Start-Package-Pdb() {
         Exit [ExitCodes]::PdbPackageFail
     }
 
-    $vcpkgPdbSource = Join-Path -Path (Get-Source-Path kicad) -ChildPath "build/$buildName/vcpkg_installed/$triplet/"
+    if( $buildConfig.vcpkg -and $buildConfig.vcpkg.reuse_installed ) {
+        $vcpkgPdbSource = Join-Path -Path $settings["VcpkgPath"] -ChildPath "installed\$triplet\"
+    } elseif($buildConfig.vcpkg.manifest_mode) {
+        $vcpkgPdbSource = Join-Path -Path (Get-Source-Path kicad) -ChildPath "build/$buildName/vcpkg_installed/$triplet/"
+    } else {
+        $vcpkgPdbSource = Join-Path -Path $settings["VcpkgPath"] -ChildPath "installed\$triplet\"
+    }
     if($buildType -eq 'Release') {
         $vcpkgPdbSource = Join-Path -Path $vcpkgPdbSource -ChildPath "bin";
     } else {
